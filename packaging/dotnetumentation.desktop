@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Dotnetumentation
+GenericName=.NET Documentation Generator
+Comment=Static UML and reference documentation of .NET solutions
+Exec=@BIN@
+Icon=dotnetumentation
+Terminal=false
+Categories=Development;Documentation;
+Keywords=dotnet;csharp;uml;plantuml;documentation;roslyn;
+StartupWMClass=Dotnetumentation.App

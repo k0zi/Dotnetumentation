@@ -141,6 +141,65 @@ filenames. Select a page to read it, or follow its links to other reference page
 The *Symbols* tab searches the graph database: a selected class or function shows its declaration, summary, source,
 documentation pages and relations, each a link to the related symbol.
 
+## Linux packages
+
+```sh
+packaging/install.sh              # build the package for this distribution and install it (apt, dnf or zypper)
+packaging/install.sh --no-build   # install the last built package
+packaging/install.sh --uninstall
+packaging/build-packages.sh       # build both .deb and .rpm into artifacts/packages/
+```
+
+One `dotnetumentation` package contains both apps, self-contained (no .NET runtime package needed), in
+`/usr/lib/dotnetumentation`: `dotnetumentation` is the CLI, `dotnetumentation-gui` the GUI, which also gets a menu entry.
+Loading a solution still needs an installed .NET SDK, as for building it; the packages only *recommend*
+`dotnet-sdk-10.0`, so an SDK installed another way (e.g. `dotnet-install.sh`, found via `PATH` or `DOTNET_ROOT`) works too.
+Only `linux-x64` packages are built.
+
+`build-packages.sh [--no-bump] [--skip-tests] [deb|rpm ...]` runs the tests, publishes both apps and packages them with
+[nfpm](https://nfpm.goreleaser.com/) (downloaded to `artifacts/tools/` if it is not installed).
+
+## Windows installer
+
+Download `dotnetumentation-<version>-win-x64-setup.exe` from the [releases](https://github.com/k0zi/Dotnetumentation/releases)
+and run it. It installs for the current user, without administrator rights, into
+`%LOCALAPPDATA%\Programs\Dotnetumentation`: the GUI gets a Start menu entry (and optionally a desktop shortcut), and the
+folder is added to the user's `PATH`, so `dotnetumentation` works in a new terminal. As on Linux, loading a solution
+needs an installed .NET SDK. The installer is not signed, so SmartScreen shows "Windows protected your PC" first:
+*More info → Run anyway*.
+
+- Silent install: `dotnetumentation-<version>-win-x64-setup.exe /S` (optionally `/D=C:\path` as the last argument).
+- Installing a newer version over it upgrades in place.
+- Uninstall from *Settings → Apps → Installed apps* (or `uninstall.exe /S` in the install folder); it removes the
+  `PATH` entry too. The settings in `%APPDATA%\dotnetumentation` are kept.
+
+Build it on Linux (needs `makensis`: `apt install nsis`, `dnf install mingw32-nsis`):
+
+```sh
+packaging/build-windows-installer.sh [--no-bump] [--skip-tests]   # artifacts/packages/*-setup.exe
+```
+
+## Versions and releases
+
+Versions come from [Nerdbank.GitVersioning](https://github.com/dotnet/Nerdbank.GitVersioning): `version.json` holds
+`<year>.<month>` (e.g. `26.12`) and the number of commits since it last changed is the patch number: `26.12.0`, `26.12.1`, ….
+When the month changes, the build scripts update `version.json` (commit it, so the patch numbers restart from there;
+`--no-bump` only warns). Builds outside `main` and `v*` tags are marked with their commit (`~g<commit>` in the Linux
+packages, `-g<commit>` in the installer name), which sorts before the release. `dotnet nbgv get-version` shows the current version.
+
+Every push to `main` and every pull request builds, tests and uploads the packages (deb, rpm and the Windows
+`*-setup.exe`) as a workflow artifact ([.github/workflows/build_n_publish.yml](.github/workflows/build_n_publish.yml)).
+A GitHub release `v<version>` with the packages attached is created by any of:
+
+- **Tag push**: `dotnet nbgv tag` (tags HEAD as `v<its version>`), then `git push origin v<version>`.
+- **github.com**: *Releases → Draft a new release*, new tag `v<version>` on `main`. The workflow only attaches the
+  packages to that existing release.
+- **Manual run**: *Actions → Build and publish → Run workflow* with `publish` ticked; it tags the built commit
+  `v<version>` and creates the release.
+
+Always take the version from `dotnet nbgv get-version` (or let `dotnet nbgv tag` do it): the tag must match the version
+computed for that commit.
+
 ## Development
 
 ```sh
@@ -150,3 +209,11 @@ dotnet test
 
 The tests check the analyzers on in-memory compilations, run the whole generation on `TestData/SampleSolution` (a copy
 in a temporary folder, restored first) and parse every generated diagram with the KD.Avalonia.Rice parser.
+
+## License
+
+Dotnetumentation is licensed under the [MIT license](LICENSE). The Linux packages and the Windows installer also
+redistribute third-party components (.NET runtime, Roslyn, MSBuild Locator, Avalonia, SkiaSharp, SQLite, …) under their
+own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the `licenses/` directory. The packages install
+these to `/usr/share/doc/dotnetumentation/` (deb) and `/usr/share/licenses/dotnetumentation/` (rpm), the Windows
+installer into the install folder.
